@@ -1,0 +1,5 @@
+# Active when SPRING_PROFILES_ACTIVE=k8s (set in k8s/02-deployment.yaml).
+# Kept small in Episode 1. Later episodes add DB config, probe groups and log format here.
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [${HOSTNAME:-local}] %logger{20} - %msg%n"

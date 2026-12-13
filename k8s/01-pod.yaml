@@ -1,0 +1,17 @@
+# Beat 3: a bare Pod. Delete it and nothing brings it back.
+# Delete this Pod before applying 02-deployment.yaml, so the Service label selector
+# does not pick up this stray pod.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orders-api
+  namespace: orders
+  labels:
+    app: orders-api
+spec:
+  containers:
+    - name: orders-api
+      image: learnwithroli/orders-api:1.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080

@@ -1,0 +1,32 @@
+# Beat 4: a Deployment keeps 3 pods alive through a ReplicaSet.
+# Intentionally missing (each is a later episode):
+#   probes (Ep 3), resources (Ep 5), securityContext (Ep 10)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-api
+  namespace: orders
+  labels:
+    app: orders-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: orders-api
+  template:
+    metadata:
+      labels:
+        app: orders-api
+    spec:
+      containers:
+        - name: orders-api
+          image: learnwithroli/orders-api:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+            # Simulated warm-up so the chaos test shows the "not ready yet" errors clearly.
+            - name: STARTUP_DELAY_SECONDS
+              value: "8"
