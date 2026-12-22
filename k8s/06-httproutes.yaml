@@ -1,0 +1,38 @@
+# Episode 2, Beat 6: routes. Same Gateway, same IP, different apps by hostname.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: orders-route
+  namespace: orders
+spec:
+  parentRefs:
+    - name: roli-gateway
+  hostnames:
+    - "orders.roli.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: orders-api
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: payments-route
+  namespace: orders
+spec:
+  parentRefs:
+    - name: roli-gateway
+  hostnames:
+    - "payments.roli.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: payments-api
+          port: 8080
