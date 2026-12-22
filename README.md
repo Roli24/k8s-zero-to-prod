@@ -9,7 +9,7 @@ One small Spring Boot app. 12 episodes. Every episode starts with something brok
 | # | Episode | Branch | Status |
 |---|---|---|---|
 | 1 | Your first deploy: Pod, Deployment, Service, Namespace | `ep01-first-deploy` | ✅ |
-| 2 | Expose it: Service types and Ingress | `ep02-ingress` | Coming |
+| 2 | Expose it: Service types, Ingress, Gateway API | `ep02-gateway` | ✅ |
 | 3 | Health checks: liveness, readiness, startup probes | `ep03-probes` | Coming |
 | 4 | Config and Secrets (+ Postgres) | `ep04-config-secrets` | Coming |
 | 5 | Resources and autoscaling | `ep05-resources-hpa` | Coming |
@@ -40,7 +40,7 @@ Give Docker at least 4 GB RAM.
 |---|---|
 | `GET /api/orders` | Sample orders + which pod answered |
 | `GET /api/orders/{id}` | One order, 404 if unknown |
-| `GET /api/whoami` | Pod name, version, start time |
+| `GET /api/whoami` | App name, pod name, version, start time |
 | `GET /actuator/health` | Health check |
 
 `STARTUP_DELAY_SECONDS` simulates a slow warm-up. The pod is "Running" but port 8080 is not open yet. That's what makes the chaos test fail in Episode 1, and what probes fix in Episode 3.
@@ -92,6 +92,42 @@ kubectl delete pod traffic
 ./scripts/teardown.sh
 ```
 
+## Episode 2: step by step
+
+Ingress NGINX was retired in March 2026, so this episode uses **Gateway API**, the official successor to Ingress.
+Locally, `cloud-provider-kind` gives us LoadBalancer IPs and a Gateway API controller.
+
+```bash
+# 0. Start from Episode 1 (cluster, image, namespace, orders-api)
+./scripts/setup.sh
+kubectl apply -f k8s/02-deployment.yaml -f k8s/03-service.yaml
+
+# 1. A second app
+kubectl apply -f k8s/04-payments.yaml
+kubectl get deploy,svc
+
+# 2. cloud-provider-kind: LoadBalancer IPs + Gateway API controller (keep it running)
+./scripts/cloud-provider.sh
+
+# 3. The "wrong" ways (demo, then delete)
+kubectl apply -f k8s/demo/nodeport.yaml
+kubectl get svc orders-api-nodeport          # port 31080 on every node
+kubectl apply -f k8s/demo/loadbalancer-per-service.yaml
+kubectl get svc -w                           # two services, two external IPs
+kubectl delete -f k8s/demo/
+
+# 4. The right way: one Gateway, one route per app
+kubectl apply -f k8s/05-gateway.yaml
+kubectl get gateway roli-gateway             # wait for PROGRAMMED=True and an ADDRESS
+kubectl apply -f k8s/06-httproutes.yaml
+kubectl get httproute
+
+# 5. Same address, two apps
+./scripts/gateway-test.sh
+```
+
+If the Gateway address is not reachable from your machine (common on macOS and Windows), `gateway-test.sh` falls back to a port-forward automatically.
+
 ## Repo layout
 
 ```
@@ -101,15 +137,22 @@ kubectl delete pod traffic
 ├── k8s/
 │   ├── 00-namespace.yaml
 │   ├── 01-pod.yaml          Bare Pod (Beat 3)
-│   ├── 02-deployment.yaml   Deployment, 3 replicas (Beat 4)
-│   └── 03-service.yaml      ClusterIP Service (Beat 5)
+│   ├── 02-deployment.yaml   Deployment, 3 replicas (Ep 1)
+│   ├── 03-service.yaml      ClusterIP Service (Ep 1)
+│   ├── 04-payments.yaml     Second app (Ep 2)
+│   ├── 05-gateway.yaml      Gateway: one entry point (Ep 2)
+│   ├── 06-httproutes.yaml   Routes by hostname (Ep 2)
+│   └── demo/                NodePort and LoadBalancer demos (Ep 2)
 ├── scripts/
 │   ├── setup.sh             kind cluster + build + load image
 │   ├── traffic.sh           Request loop from inside the cluster
 │   ├── chaos.sh             Delete all pods at once
+│   ├── cloud-provider.sh    LoadBalancer + Gateway API for kind (Ep 2)
+│   ├── gateway-test.sh      Call both apps through the Gateway (Ep 2)
 │   └── teardown.sh          Delete the cluster
 └── docs/adr/
-    └── 0001-workload-type.md
+    ├── 0001-workload-type.md
+    └── 0002-north-south-traffic.md
 ```
 
 ## What's intentionally missing
@@ -118,7 +161,6 @@ Each gap is a future episode. Don't use this branch in production.
 
 | Missing | Fixed in |
 |---|---|
-| Outside access (Ingress) | Ep 2 |
 | Readiness / liveness probes | Ep 3 |
 | Secrets, database | Ep 4 |
 | CPU / memory limits | Ep 5 |

@@ -28,11 +28,14 @@ public class OrderController {
 
     private final String podName;
     private final String version;
+    private final String appName;
 
     public OrderController(@Value("${HOSTNAME:local}") String podName,
-                           @Value("${app.version:1.0}") String version) {
+                           @Value("${app.version:1.0}") String version,
+                           @Value("${APP_NAME:orders-api}") String appName) {
         this.podName = podName;
         this.version = version;
+        this.appName = appName;
     }
 
     @GetMapping("/orders")
@@ -56,6 +59,7 @@ public class OrderController {
     @GetMapping("/whoami")
     public Map<String, Object> whoami() {
         return Map.of(
+                "app", appName,
                 "pod", podName,
                 "version", version,
                 "startedAt", STARTED_AT.toString()
